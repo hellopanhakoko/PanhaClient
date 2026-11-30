@@ -1,0 +1,35 @@
+name: Release
+
+# Publish: git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build jar
+        run: ./gradlew.bat jar
+      - name: Package PanhaClient.exe
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          echo "$env:WIX\bin" >> $env:GITHUB_PATH
+          jpackage --type app-image --name PanhaClient --app-version $v --input build/libs --main-jar panha-launcher.jar --main-class com.panha.launcher.Main --dest dist --icon panha.ico --vendor Panha
+          Compress-Archive -Path dist/PanhaClient -DestinationPath dist/PanhaClient-win64.zip
+          jpackage --type exe --name PanhaClient --app-version $v --input build/libs --main-jar panha-launcher.jar --main-class com.panha.launcher.Main --dest dist --icon panha.ico --vendor Panha --win-menu --win-shortcut --win-dir-chooser
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/PanhaClient-win64.zip
+            dist/PanhaClient-*.exe
+          generate_release_notes: true
